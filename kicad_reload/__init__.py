@@ -1,3 +1,0 @@
-"""KiCad Reload: import a KiCad board into FreeCAD and reload it with one click."""
-
-__version__ = "0.1.0"

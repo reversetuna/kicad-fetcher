@@ -14,9 +14,9 @@ except ImportError:  # very old FreeCAD
 
 ICON_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "Resources", "icons")
 TOOLBAR_PARAM = "User parameter:BaseApp/Workbench/Global/Toolbar"
-TOOLBAR_GROUP = "KiCadReload"
-TOOLBAR_NAME = "KiCad Reload"
-COMMANDS = ["KiCadReload_Import", "KiCadReload_Reload"]
+TOOLBAR_GROUP = "kifetch"
+TOOLBAR_NAME = "kifetch"
+COMMANDS = ["Kifetch_Import", "Kifetch_Reload"]
 
 
 def _icon(name):
@@ -28,12 +28,12 @@ def _main_window():
 
 
 def _show_error(title, err):
-    FreeCAD.Console.PrintError("KiCad Reload: {}\n".format(err))
+    FreeCAD.Console.PrintError("kifetch: {}\n".format(err))
     QtWidgets.QMessageBox.critical(_main_window(), title, str(err))
 
 
 def _status(text):
-    FreeCAD.Console.PrintMessage("KiCad Reload: {}\n".format(text))
+    FreeCAD.Console.PrintMessage("kifetch: {}\n".format(text))
     try:
         _main_window().statusBar().showMessage(text, 8000)
     except Exception:
@@ -128,7 +128,7 @@ class ImportOptionsDialog(QtWidgets.QDialog):
 class ImportCommand(object):
     def GetResources(self):
         return {
-            "Pixmap": _icon("kicadreload_import.svg"),
+            "Pixmap": _icon("kifetch_import.svg"),
             "MenuText": "Import KiCad Board",
             "ToolTip": "Import a .kicad_pcb file with colors. The board remembers its file, so it can be reloaded later.",
         }
@@ -179,7 +179,7 @@ class ImportCommand(object):
 class ReloadCommand(object):
     def GetResources(self):
         return {
-            "Pixmap": _icon("kicadreload_reload.svg"),
+            "Pixmap": _icon("kifetch_reload.svg"),
             "MenuText": "Reload KiCad Board",
             "ToolTip": "Reload the selected KiCad boards from their .kicad_pcb files. "
                        "With nothing selected, every board in the document is reloaded.",
@@ -223,8 +223,8 @@ class ReloadCommand(object):
 
 
 def register():
-    FreeCADGui.addCommand("KiCadReload_Import", ImportCommand())
-    FreeCADGui.addCommand("KiCadReload_Reload", ReloadCommand())
+    FreeCADGui.addCommand("Kifetch_Import", ImportCommand())
+    FreeCADGui.addCommand("Kifetch_Reload", ReloadCommand())
 
 
 def ensure_toolbar():
@@ -234,6 +234,7 @@ def ensure_toolbar():
     changed or removed in Tools > Customize > Toolbars and will not come back.
     """
     p = board.params()
+    _migrate_old_name(p)
     if p.GetBool("ToolbarCreated", False):
         return
     group = FreeCAD.ParamGet(TOOLBAR_PARAM + "/" + TOOLBAR_GROUP)
@@ -242,3 +243,20 @@ def ensure_toolbar():
     for command in COMMANDS:
         group.SetString(command, "FreeCAD")
     p.SetBool("ToolbarCreated", True)
+
+
+def _migrate_old_name(p):
+    """Clean up after the addon's earlier name, "KiCad Reload".
+
+    The old toolbar points at commands that no longer exist, so it is removed.
+    A kicad-cli location picked under the old name is carried over.
+    """
+    toolbars = FreeCAD.ParamGet(TOOLBAR_PARAM)
+    if toolbars.HasGroup("KiCadReload"):
+        toolbars.RemGroup("KiCadReload")
+    preferences = FreeCAD.ParamGet("User parameter:BaseApp/Preferences/Mod")
+    if preferences.HasGroup("KiCadReload"):
+        old_cli = preferences.GetGroup("KiCadReload").GetString("KiCadCliPath", "")
+        if old_cli and not p.GetString("KiCadCliPath", ""):
+            p.SetString("KiCadCliPath", old_cli)
+        preferences.RemGroup("KiCadReload")

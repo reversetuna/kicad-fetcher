@@ -24,7 +24,7 @@ import FreeCAD
 
 from . import kicad_cli
 
-PARAM_PATH = "User parameter:BaseApp/Preferences/Mod/KiCadReload"
+PARAM_PATH = "User parameter:BaseApp/Preferences/Mod/kifetch"
 GROUP = "KiCad Board"
 
 MODE_MERGED = "Merged"
@@ -50,7 +50,7 @@ OPTIONS = [
 ]
 
 
-class KiCadReloadError(Exception):
+class KifetchError(Exception):
     """Raised when a board can't be imported or reloaded."""
 
 
@@ -170,7 +170,7 @@ def resolve_board_file(obj):
         candidate = os.path.normpath(os.path.join(os.path.dirname(doc_file), relative))
         if os.path.isfile(candidate):
             return candidate
-    raise KiCadReloadError(
+    raise KifetchError(
         "The board file for '{}' was not found:\n{}\n\n"
         "Set the Board File property to the new location and reload again.".format(obj.Label, absolute or "(not set)")
     )
@@ -250,9 +250,9 @@ def _read_merged(step_file):
 
     previous = FreeCAD.ActiveDocument
     try:
-        temp = FreeCAD.newDocument("KiCadReloadTemp", hidden=True)
+        temp = FreeCAD.newDocument("KifetchTemp", hidden=True)
     except TypeError:
-        temp = FreeCAD.newDocument("KiCadReloadTemp")
+        temp = FreeCAD.newDocument("KifetchTemp")
     temp.UndoMode = 0
     try:
         created = _import_step(step_file, temp)
@@ -262,7 +262,7 @@ def _read_merged(step_file):
         for root in roots:
             _collect_leaves(root, FreeCAD.Placement(), leaves)
         if not leaves:
-            raise KiCadReloadError("The STEP file from KiCad has no solids in it.")
+            raise KifetchError("The STEP file from KiCad has no solids in it.")
 
         shapes = []
         appearance = []
@@ -307,7 +307,7 @@ def _update_merged(obj, step_file):
     elif kind == "colors":
         view.DiffuseColor = appearance
     elif FreeCAD.GuiUp:
-        FreeCAD.Console.PrintWarning("KiCad Reload: colors could not be read for '{}'.\n".format(obj.Label))
+        FreeCAD.Console.PrintWarning("kifetch: colors could not be read for '{}'.\n".format(obj.Label))
 
 
 def _update_components(obj, step_file):
@@ -333,19 +333,19 @@ def _update_components(obj, step_file):
 def reload_board(obj, cli=None):
     """Export the board from KiCad again and update `obj` in place."""
     if not is_board(obj):
-        raise KiCadReloadError("'{}' is not a KiCad board object.".format(getattr(obj, "Label", obj)))
+        raise KifetchError("'{}' is not a KiCad board object.".format(getattr(obj, "Label", obj)))
     cli = cli or find_cli()
     if not cli:
-        raise KiCadReloadError("kicad-cli was not found. KiCad 7 or newer needs to be installed.")
+        raise KifetchError("kicad-cli was not found. KiCad 7 or newer needs to be installed.")
     board_file = resolve_board_file(obj)
     doc = obj.Document
-    work_dir = tempfile.mkdtemp(prefix="kicadreload_")
+    work_dir = tempfile.mkdtemp(prefix="kifetch_")
     step_file = os.path.join(work_dir, "board.step")
     try:
         try:
             kicad_cli.export_step(cli, board_file, step_file, _flags_for(obj))
         except kicad_cli.KiCadCliError as err:
-            raise KiCadReloadError(str(err))
+            raise KifetchError(str(err))
         doc.openTransaction("Reload KiCad Board")
         try:
             if obj.BoardMode == MODE_COMPONENTS:
@@ -369,7 +369,7 @@ def import_board(doc, board_file, options=None, cli=None):
     options = dict(default_options(), **(options or {}))
     board_file = os.path.abspath(board_file)
     if not os.path.isfile(board_file):
-        raise KiCadReloadError("Board file not found:\n{}".format(board_file))
+        raise KifetchError("Board file not found:\n{}".format(board_file))
     mode = options.get("Mode", MODE_MERGED)
     label = os.path.splitext(os.path.basename(board_file))[0]
     kind = "App::Part" if mode == MODE_COMPONENTS else "Part::Feature"

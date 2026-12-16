@@ -3,7 +3,7 @@
     freecad tests/run_in_freecad.py
 
 It needs kicad-cli. The result is written to the file named by the
-KICADRELOAD_TEST_LOG environment variable (default: kicadreload_test.log in
+KIFETCH_TEST_LOG environment variable (default: kifetch_test.log in
 the temp folder), and FreeCAD exits with code 0 on success.
 """
 
@@ -16,8 +16,8 @@ import FreeCAD
 import FreeCADGui
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-LOG = os.environ.get("KICADRELOAD_TEST_LOG", os.path.join(tempfile.gettempdir(), "kicadreload_test.log"))
-SHOT = os.environ.get("KICADRELOAD_TEST_IMAGE", "")
+LOG = os.environ.get("KIFETCH_TEST_LOG", os.path.join(tempfile.gettempdir(), "kifetch_test.log"))
+SHOT = os.environ.get("KIFETCH_TEST_IMAGE", "")
 lines = []
 if os.path.exists(LOG):
     os.remove(LOG)
@@ -47,7 +47,7 @@ def has_color(colors, rgb):
 
 
 def run():
-    from kicad_reload import board, commands
+    from kifetch import board, commands
     from PySide import QtWidgets
 
     def fail_instead_of_dialog(title, err):
@@ -55,7 +55,7 @@ def run():
 
     commands._show_error = fail_instead_of_dialog
 
-    work = tempfile.mkdtemp(prefix="kicadreload_test_")
+    work = tempfile.mkdtemp(prefix="kifetch_test_")
     shutil.copytree(os.path.join(HERE, "sample"), os.path.join(work, "pcb"))
     pcb = os.path.join(work, "pcb", "sample.kicad_pcb")
     cli = board.find_cli()
@@ -63,12 +63,13 @@ def run():
 
     # The commands and the toolbar exist.
     registered = FreeCADGui.listCommands()
-    check("KiCadReload_Import" in registered and "KiCadReload_Reload" in registered, "commands are registered")
+    check("Kifetch_Import" in registered and "Kifetch_Reload" in registered, "commands are registered")
     bars = [bar.windowTitle() for bar in FreeCADGui.getMainWindow().findChildren(QtWidgets.QToolBar)]
-    check("KiCad Reload" in bars, "toolbar is present in the {} workbench".format(FreeCADGui.activeWorkbench().name()))
+    check("KiCad Reload" not in bars, "toolbar from the old addon name is gone")
+    check("kifetch" in bars, "toolbar is present in the {} workbench".format(FreeCADGui.activeWorkbench().name()))
 
     # The options window builds, and greys out options this KiCad does not have.
-    from kicad_reload import kicad_cli
+    from kifetch import kicad_cli
     dialog = commands.ImportOptionsDialog(pcb, board.default_options(), kicad_cli.supported_flags(cli) - {"--include-zones"})
     chosen = dialog.options()
     check(chosen["Mode"] == board.MODE_MERGED and chosen["SubstituteModels"] is True, "options window has the expected defaults")
@@ -107,7 +108,7 @@ def run():
 
     FreeCADGui.Selection.clearSelection()
     FreeCADGui.Selection.addSelection(merged)
-    FreeCADGui.runCommand("KiCadReload_Reload")
+    FreeCADGui.runCommand("Kifetch_Reload")
     merged = doc.getObject(name)
     check(merged is not None and merged.Label == "Motherboard", "same object and label after reload")
     check(merged.Placement.isSame(placement, 1e-6), "placement is kept after reload")
@@ -148,7 +149,7 @@ def run():
     parts.Placement = placement
     FreeCADGui.Selection.clearSelection()
     FreeCADGui.Selection.addSelection(solids[0])
-    FreeCADGui.runCommand("KiCadReload_Reload")
+    FreeCADGui.runCommand("Kifetch_Reload")
     parts = doc.getObject(parts_name)
     check(parts is not None and parts.Placement.isSame(placement, 1e-6), "components board keeps its name and placement")
     check(len(doc.Objects) == count, "old components are replaced, not duplicated")
@@ -158,7 +159,7 @@ def run():
     merged.LastReload = ""
     parts.LastReload = ""
     FreeCADGui.Selection.clearSelection()
-    FreeCADGui.runCommand("KiCadReload_Reload")
+    FreeCADGui.runCommand("Kifetch_Reload")
     check(bool(merged.LastReload) and bool(parts.LastReload), "reload with no selection reloads all boards")
 
     # A missing file gives a clear error and leaves the board alone.
@@ -168,7 +169,7 @@ def run():
     try:
         board.reload_board(merged, cli)
         check(False, "missing board file raises an error")
-    except board.KiCadReloadError as err:
+    except board.KifetchError as err:
         check("not found" in str(err), "missing board file raises a clear error")
     check(len(merged.Shape.Faces) == faces, "board is untouched after a failed reload")
     os.rename(pcb + ".gone", pcb)

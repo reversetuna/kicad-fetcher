@@ -1,4 +1,4 @@
-# KiCad Reload
+# kifetch
 
 A FreeCAD addon that imports a KiCad board with its colors, and reloads it from the `.kicad_pcb` file with one click.
 
@@ -15,16 +15,16 @@ Tested with FreeCAD 26.3 and KiCad 10.0.9.
 
 In FreeCAD, open Edit > Preferences > Addon Manager, and add a custom repository:
 
-- Repository URL: `https://github.com/reversetuna/kicad-fetcher`
+- Repository URL: `https://github.com/reversetuna/kifetch`
 - Branch: `main`
 
-Then open Tools > Addon Manager, install KiCad Reload, and restart FreeCAD.
+Then open Tools > Addon Manager, install kifetch, and restart FreeCAD.
 
 To install by hand instead, clone this repository into the `Mod` folder inside the FreeCAD user data folder, and restart FreeCAD. The Python console in FreeCAD prints the user data folder when you run `FreeCAD.getUserAppDataDir()`.
 
 ## Use
 
-The addon adds a KiCad Reload toolbar with two buttons. The toolbar is shown in every workbench.
+The addon adds a kifetch toolbar with two buttons. The toolbar is shown in every workbench.
 
 **Import KiCad Board** asks for a `.kicad_pcb` file, then shows the import options. The options are remembered for the next import.
 

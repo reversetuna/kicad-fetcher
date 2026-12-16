@@ -1,1 +1,1 @@
-# KiCad Reload has nothing to set up outside the GUI.
+# kifetch has nothing to set up outside the GUI.
